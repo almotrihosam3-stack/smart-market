@@ -131,7 +131,7 @@ window.Pages.pos = async function(el){
   el.querySelector('#pos-complete').onclick = async ()=>{
     if (!cart.length){ UI.toast('السلة فارغة','warn'); return; }
     const t = totals();
-    const paid = +(el.querySelector('#pos-paid').value||0);
+    const paid = (payMethod==='cash'||payMethod==='transfer') ? t.total : +(el.querySelector('#pos-paid').value||0);
     if (payMethod==='partial' && (paid<=0 || paid>=t.total)){ UI.toast('للدفع الجزئي أدخل مبلغاً أقل من الإجمالي','warn'); return; }
     const btn = el.querySelector('#pos-complete'); btn.disabled = true; btn.textContent='جارٍ الحفظ...';
     try {
