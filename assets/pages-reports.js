@@ -2,18 +2,33 @@
 (function(){
 window.Pages = window.Pages || {};
 
-function dateRangeToolbar(onRun){
+function dateRangeToolbar(onRun, extraDefs){
   const d = document.createElement('div');
   d.className = 'toolbar';
   d.innerHTML = `
     <div class="field" style="margin:0"><label>من</label><input type="date" data-from value="${UI.today().slice(0,8)}01"></div>
     <div class="field" style="margin:0"><label>إلى</label><input type="date" data-to value="${UI.today()}"></div>
+    <span data-extra style="display:contents"></span>
     <button class="btn btn-primary" data-run>عرض</button>
     <button class="btn btn-outline" data-xls>⬇ Excel</button>
     <button class="btn btn-outline" data-prn>🖨 طباعة / PDF</button>`;
+  if (extraDefs && extraDefs.length){
+    const host = d.querySelector('[data-extra]');
+    extraDefs.forEach(def=>{
+      const sel = document.createElement('select');
+      sel.dataset.x = def.key;
+      sel.style.cssText = 'padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--card);color:var(--text);max-width:150px';
+      sel.innerHTML = `<option value="">${UI.esc(def.label)}: الكل</option>`;
+      host.appendChild(sel);
+      DB.list(def.table, { select:'id,'+def.field, limit:2000 }).then(rows=>{
+        rows.forEach(r=>{ const o=document.createElement('option'); o.value=r.id; o.textContent=r[def.field]; sel.appendChild(o); });
+      }).catch(()=>{});
+    });
+  }
+  const extraVals = ()=>{ const e={}; d.querySelectorAll('[data-x]').forEach(x=>{ if (x.value) e[x.dataset.x]=x.value; }); return e; };
   let lastRows = [], lastCols = [], lastTitle = '';
   d.querySelector('[data-run]').onclick = async ()=>{
-    const r = await onRun(d.querySelector('[data-from]').value, d.querySelector('[data-to]').value);
+    const r = await onRun(d.querySelector('[data-from]').value, d.querySelector('[data-to]').value, extraVals());
     lastRows = r.rows; lastCols = r.cols; lastTitle = r.title;
   };
   d.querySelector('[data-xls]').onclick = ()=>{
@@ -64,9 +79,13 @@ window.Pages.reports = async function(el){
     async sales(){
       body.innerHTML = '';
       const out = document.createElement('div');
-      const bar = dateRangeToolbar(async (from,to)=>{
-        const rows = await DB.list('sales', { select:'*, customers(name), profiles:cashier_id(full_name)',
-          filters:[['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59'],['eq','status','completed']], limit:5000 });
+      const bar = dateRangeToolbar(async (from,to,extra)=>{
+        const filters = [['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59'],['eq','status','completed']];
+        if (extra && extra.customer) filters.push(['eq','customer_id',extra.customer]);
+        if (extra && extra.employee) filters.push(['eq','cashier_id',extra.employee]);
+        let rows = await DB.list('sales', { select:'*, customers(name), profiles:cashier_id(full_name), sale_items(product_id)',
+          filters, limit:5000 });
+        if (extra && extra.product) rows = rows.filter(r=> (r.sale_items||[]).some(i=> i.product_id===extra.product));
         const cols = [
           {label:'الفاتورة', key:'invoice_number'},
           {label:'العميل', key:'customer', raw:r=>r.customers?.name||'نقدي'},
@@ -85,7 +104,11 @@ window.Pages.reports = async function(el){
         return { rows: data.map(r=>({ الفاتورة:r.invoice_number, العميل:r.customer, الكاشير:r.cashier, الإجمالي:+r.total, المدفوع:+r.paid_amount, الدفع:r.payment_method, التاريخ:r.created_at })),
           cols:[{label:'الفاتورة',key:'الفاتورة'},{label:'العميل',key:'العميل'},{label:'الكاشير',key:'الكاشير'},{label:'الإجمالي',key:'الإجمالي'},{label:'المدفوع',key:'المدفوع'},{label:'الدفع',key:'الدفع'},{label:'التاريخ',key:'التاريخ'}],
           title:'تقرير المبيعات' };
-      });
+      }, [
+        { key:'customer', label:'العميل', table:'customers', field:'name' },
+        { key:'employee', label:'الموظف', table:'profiles', field:'full_name' },
+        { key:'product', label:'المنتج', table:'products', field:'name' }
+      ]);
       body.appendChild(bar); body.appendChild(out);
       bar.querySelector('[data-run]').click();
     },
@@ -93,13 +116,20 @@ window.Pages.reports = async function(el){
     async profits(){
       body.innerHTML = '';
       const out = document.createElement('div');
-      const bar = dateRangeToolbar(async (from,to)=>{
-        const [sales, expenses, incomeR] = await Promise.all([
-          DB.list('sales', { select:'id,total,discount,created_at,status,sale_items(purchase_price,quantity,total,product_name)',
-            filters:[['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59'],['eq','status','completed']], limit:10000 }),
+      const bar = dateRangeToolbar(async (from,to,extra)=>{
+        const saleFilters = [['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59'],['eq','status','completed']];
+        if (extra && extra.customer) saleFilters.push(['eq','customer_id',extra.customer]);
+        if (extra && extra.employee) saleFilters.push(['eq','cashier_id',extra.employee]);
+        let [sales, expenses, incomeR] = await Promise.all([
+          DB.list('sales', { select:'id,total,discount,created_at,status,sale_items(purchase_price,quantity,total,product_name,product_id)',
+            filters:saleFilters, limit:10000 }),
           DB.list('expenses', { select:'amount,expense_date', filters:[['gte','expense_date',from],['lte','expense_date',to]], limit:5000 }),
           DB.list('income', { select:'amount,income_date', filters:[['gte','income_date',from],['lte','income_date',to]], limit:5000 })
         ]);
+        if (extra && extra.product){
+          sales = sales.filter(r=> (r.sale_items||[]).some(i=> i.product_id===extra.product));
+          sales.forEach(r=>{ r.sale_items=(r.sale_items||[]).filter(i=> i.product_id===extra.product); });
+        }
         const gross = sales.reduce((p,s)=> p + (s.sale_items||[]).reduce((x,i)=> x + (+i.total - +i.purchase_price*+i.quantity),0) - (+s.discount||0), 0);
         const exp = expenses.reduce((s,e)=> s + +e.amount, 0);
         const inc = incomeR.reduce((s,i)=> s + +i.amount, 0);
@@ -113,7 +143,11 @@ window.Pages.reports = async function(el){
         </div>`;
         return { rows:[{البند:'ربح المبيعات',المبلغ:+gross.toFixed(2)},{البند:'المصروفات',المبلغ:+-exp.toFixed(2)},{البند:'إيرادات إضافية',المبلغ:+inc.toFixed(2)},{البند:'صافي الربح',المبلغ:+net.toFixed(2)}],
           cols:[{label:'البند',key:'البند'},{label:'المبلغ',key:'المبلغ'}], title:'تقرير الأرباح' };
-      });
+      }, [
+        { key:'customer', label:'العميل', table:'customers', field:'name' },
+        { key:'employee', label:'الموظف', table:'profiles', field:'full_name' },
+        { key:'product', label:'المنتج', table:'products', field:'name' }
+      ]);
       body.appendChild(bar); body.appendChild(out);
       bar.querySelector('[data-run]').click();
     },
@@ -121,9 +155,11 @@ window.Pages.reports = async function(el){
     async purchases(){
       body.innerHTML = '';
       const out = document.createElement('div');
-      const bar = dateRangeToolbar(async (from,to)=>{
+      const bar = dateRangeToolbar(async (from,to,extra)=>{
+        const filters = [['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59']];
+        if (extra && extra.supplier) filters.push(['eq','supplier_id',extra.supplier]);
         const rows = await DB.list('purchases', { select:'*, suppliers(name)',
-          filters:[['gte','created_at',from+'T00:00:00'],['lte','created_at',to+'T23:59:59']], limit:5000 });
+          filters, limit:5000 });
         const data = rows.map(r=>({ ...r, supplier:r.suppliers?.name||'-' }));
         const cols = [
           {label:'الفاتورة', render:r=>UI.esc(r.invoice_number)},
@@ -140,8 +176,11 @@ window.Pages.reports = async function(el){
           UI.table(cols, data, { empty:'لا مشتريات في الفترة' });
         return { rows: data.map(r=>({ الفاتورة:r.invoice_number, المورد:r.supplier, الإجمالي:+r.total, المدفوع:+r.paid_amount, الحالة:r.status, التاريخ:r.created_at })),
           cols:[{label:'الفاتورة',key:'الفاتورة'},{label:'المورد',key:'المورد'},{label:'الإجمالي',key:'الإجمالي'},{label:'المدفوع',key:'المدفوع'},{label:'الحالة',key:'الحالة'},{label:'التاريخ',key:'التاريخ'}],
+          _purchases:true,
           title:'تقرير المشتريات' };
-      });
+      }, [
+        { key:'supplier', label:'المورد', table:'suppliers', field:'name' }
+      ]);
       body.appendChild(bar); body.appendChild(out);
       bar.querySelector('[data-run]').click();
     },
@@ -208,9 +247,11 @@ window.Pages.reports = async function(el){
     async expenses(){
       body.innerHTML = '';
       const out = document.createElement('div');
-      const bar = dateRangeToolbar(async (from,to)=>{
+      const bar = dateRangeToolbar(async (from,to,extra)=>{
+        const filters = [['gte','expense_date',from],['lte','expense_date',to]];
+        if (extra && extra.employee) filters.push(['eq','created_by',extra.employee]);
         const rows = await DB.list('expenses', { select:'*, profiles(full_name)',
-          filters:[['gte','expense_date',from],['lte','expense_date',to]], limit:5000 });
+          filters, limit:5000 });
         const total = rows.reduce((s,e)=> s + +e.amount, 0);
         out.innerHTML = `<div class="stat-grid" style="grid-template-columns:repeat(auto-fill,minmax(180px,1fr))">
           <div class="stat-card"><div class="ico">💸</div><div><div class="lbl">إجمالي المصروفات</div><div class="val">${UI.fmt(total)}</div></div></div></div>` +
@@ -224,7 +265,9 @@ window.Pages.reports = async function(el){
         return { rows: rows.map(e=>({ التاريخ:e.expense_date, التصنيف:e.category, البيان:e.description||'', المبلغ:+e.amount, الموظف:e.profiles?.full_name||'' })),
           cols:[{label:'التاريخ',key:'التاريخ'},{label:'التصنيف',key:'التصنيف'},{label:'البيان',key:'البيان'},{label:'المبلغ',key:'المبلغ'},{label:'الموظف',key:'الموظف'}],
           title:'تقرير المصروفات' };
-      });
+      }, [
+        { key:'employee', label:'الموظف', table:'profiles', field:'full_name' }
+      ]);
       body.appendChild(bar); body.appendChild(out);
       bar.querySelector('[data-run]').click();
     },
