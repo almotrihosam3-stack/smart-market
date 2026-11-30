@@ -28,7 +28,7 @@ window.DB = {
       .from('profiles')
       .select('id, username, full_name, is_active, role_id, roles(name, name_ar)')
       .eq('id', sess.user.id).single();
-    if (error || !data || !data.is_active) return null;
+    if (error || !data || !data.is_active){ window.__profErr = error ? (error.code+'|'+error.message+'|'+error.details+'|'+error.hint) : ('no-data|active='+JSON.stringify(data&&data.is_active)); return null; }
     return data;
   },
 
