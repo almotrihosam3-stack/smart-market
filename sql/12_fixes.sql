@@ -14,3 +14,7 @@ grant usage, select, update on all sequences in schema public to authenticated;
 alter default privileges in schema public grant usage, select, update on sequences to authenticated;
 
 alter table public.payments alter column party_id drop not null;
+
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant all on all routines in schema public to service_role;
