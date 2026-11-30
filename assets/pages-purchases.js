@@ -129,7 +129,7 @@ function poForm(pageEl, suppliers){
       const po = await DB.insert('purchases', {
         supplier_id: m.body.querySelector('#po-supplier').value,
         subtotal:+sub.toFixed(2), discount:+disc, total:+total.toFixed(2),
-        paid_amount:+paid, remaining_amount:+(total-paid).toFixed(2),
+        paid_amount:0, remaining_amount:+total.toFixed(2),
         status:'draft', created_by: App.user.id
       });
       for (const i of poItems)
