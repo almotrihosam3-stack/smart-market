@@ -22,7 +22,12 @@ async function personForm(title, p){
 }
 
 async function recordPayment(partyType, partyId, partyName, invoices, onDone){
-  const openInv = invoices.filter(i=> +i.remaining_amount > 0);
+  const col = partyType==='customer' ? 'sale_id' : 'purchase_id';
+  const invIds = invoices.map(i=>i.id);
+  const allocAll = invIds.length ? await DB.list('payments', { select:col+',amount', limit:5000 }) : [];
+  const alloc = allocAll.filter(p=> p[col]);
+  const netRem = i => +i.remaining_amount - alloc.filter(p=>p[col]===i.id).reduce((s,p)=> s + +p.amount, 0);
+  const openInv = invoices.filter(i=> netRem(i) > 0).map(i=> ({...i, remaining_amount: netRem(i)}));
   const m = UI.modal({ title:'تسجيل سداد — ' + partyName, body:`
     <div class="field"><label>المبلغ *</label><input data-f="amount" type="number" min="0.01" step="any"></div>
     <div class="field"><label>طريقة الدفع</label><select data-f="method">
