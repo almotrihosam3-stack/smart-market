@@ -126,18 +126,33 @@ window.DB = {
         discount: i.discount || 0, total: +(i.unit_price*i.quantity - (i.discount||0)).toFixed(2)
       });
     }
+    const paidFinal = Math.min(paid, total);
+    if (paidFinal > 0){
+      await this.insert('payments', {
+        party_type:'customer', party_id: customerId || null, sale_id: sale.id,
+        direction:'in', amount: paidFinal,
+        method: paymentMethod==='transfer' ? 'transfer' : 'cash',
+        notes: 'دفعة فاتورة ' + sale.invoice_number, created_by: sess.user.id
+      });
+    }
     return sale;
   },
 
   async customerBalance(customerId){
-    const sales = await this.list('sales', { select:'remaining_amount,status',
-      filters:[['eq','customer_id',customerId]] });
-    return sales.filter(s=>s.status==='completed').reduce((s,x)=> s + +x.remaining_amount, 0);
+    const [sales, pays] = await Promise.all([
+      this.list('sales', { select:'total,status', filters:[['eq','customer_id',customerId]] }),
+      this.list('payments', { select:'amount', filters:[['eq','party_type','customer'],['eq','party_id',customerId]] })
+    ]);
+    const due = sales.filter(s=>s.status==='completed').reduce((s,x)=> s + +x.total, 0);
+    return due - pays.reduce((s,p)=> s + +p.amount, 0);
   },
   async supplierBalance(supplierId){
-    const rows = await this.list('purchases', { select:'remaining_amount,status',
-      filters:[['eq','supplier_id',supplierId]] });
-    return rows.filter(r=>r.status==='approved').reduce((s,x)=> s + +x.remaining_amount, 0);
+    const [rows, pays] = await Promise.all([
+      this.list('purchases', { select:'total,status', filters:[['eq','supplier_id',supplierId]] }),
+      this.list('payments', { select:'amount', filters:[['eq','party_type','supplier'],['eq','party_id',supplierId]] })
+    ]);
+    const due = rows.filter(r=>r.status==='approved').reduce((s,x)=> s + +x.total, 0);
+    return due - pays.reduce((s,p)=> s + +p.amount, 0);
   }
 };
 })();
