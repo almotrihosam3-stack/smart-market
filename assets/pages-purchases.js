@@ -135,6 +135,9 @@ function poForm(pageEl, suppliers){
       for (const i of poItems)
         await DB.insert('purchase_items', { purchase_id: po.id, product_id: i.product_id,
           product_name: i.name, quantity: i.quantity, unit_cost: i.unit_cost, total: +(i.unit_cost*i.quantity).toFixed(2) });
+      if (paid > 0)
+        await DB.insert('payments', { party_type:'supplier', party_id: po.supplier_id, purchase_id: po.id,
+          direction:'out', amount:+paid, method:'cash', notes:'دفعة فاتورة شراء ' + po.invoice_number, created_by: App.user.id });
       UI.toast('حُفظت الفاتورة ' + po.invoice_number + ' كمسودة — اعتمدها لتحديث المخزون');
       m.close(); window.Pages.purchases(pageEl);
     } catch(e){ UI.toast(e.message,'err'); }
