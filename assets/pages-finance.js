@@ -4,7 +4,8 @@ window.Pages = window.Pages || {};
 
 const EXP_CATS = ['رواتب','إيجار','كهرباء','ماء','نقل','صيانة','اتصالات','أخرى'];
 
-window.Pages.finance = async function(el){
+async function financeTab(el, initial){
+
   const canManage = App.can('finance.manage');
   el.innerHTML = `
   <div class="pill-tabs" id="tabs">
@@ -129,6 +130,9 @@ window.Pages.finance = async function(el){
       <div class="stat-card gold"><div class="ico">💵</div><div><div class="lbl">صافي الربح (الشهر)</div><div class="val">${UI.fmt(netV)}</div><div class="sub">ربح المبيعات − المصروفات + الإيرادات</div></div></div>
     </div>`;
   }
-  expenses();
-};
+  (tabs[initial] || expenses)();
+}
+window.Pages.finance = async function(el){ financeTab(el); };
+window.Pages.cashbox = async function(el){ financeTab(el, 'payments'); };
+window.Pages.expenses = async function(el){ financeTab(el, 'expenses'); };
 })();
