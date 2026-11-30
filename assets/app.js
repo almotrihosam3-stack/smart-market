@@ -1,17 +1,19 @@
 // SMART MARKET - app.js: router, auth gate, layout (loads last)
 (function(){
 const NAV = [
-  { hash:'dashboard', label:'لوحة التحكم', ico:'📊', perm:'dashboard.view' },
+  { hash:'dashboard', label:'الرئيسية', ico:'🏠', perm:'dashboard.view' },
   { hash:'pos', label:'نقطة البيع', ico:'🛒', perm:'pos.use' },
   { hash:'sales', label:'فواتير البيع', ico:'🧾', perm:'sales.view' },
   { hash:'products', label:'المنتجات', ico:'📦', perm:'products.view' },
+  { hash:'categories', label:'التصنيفات', ico:'🗂️', perm:'products.view' },
+  { hash:'inventory', label:'المخزون والجرد', ico:'🏬', perm:'inventory.view' },
   { hash:'purchases', label:'المشتريات', ico:'📥', perm:'purchases.view' },
+  { hash:'returns', label:'المرتجعات', ico:'↩️', perm:'returns.view' },
   { hash:'customers', label:'العملاء', ico:'👥', perm:'customers.view' },
   { hash:'suppliers', label:'الموردون', ico:'🚚', perm:'suppliers.view' },
-  { hash:'inventory', label:'المخزون', ico:'🏬', perm:'inventory.view' },
-  { hash:'returns', label:'المرتجعات', ico:'↩️', perm:'returns.view' },
-  { hash:'finance', label:'المصروفات والإيرادات', ico:'💰', perm:'finance.view' },
-  { hash:'reports', label:'التقارير', ico:'📈', perm:'reports.view' },
+  { hash:'cashbox', label:'الصندوق والحسابات', ico:'💵', perm:'finance.view' },
+  { hash:'expenses', label:'المصروفات', ico:'💸', perm:'finance.view' },
+  { hash:'reports', label:'التقارير والإحصائيات', ico:'📈', perm:'reports.view' },
   { hash:'employees', label:'الموظفون والصلاحيات', ico:'🧑‍💼', perm:'employees.manage' },
   { hash:'settings', label:'الإعدادات', ico:'⚙️', perm:'settings.manage' }
 ];
@@ -69,8 +71,9 @@ window.App = {
     document.getElementById('app').innerHTML = `
     <div class="layout">
       <aside class="sidebar" id="sidebar">
-        <div class="sidebar-brand"><div class="logo-badge">S</div>
-          <div><div class="name">SMART MARKET</div><div class="sub">سمارت ماركت</div></div></div>
+        <div class="sidebar-brand"><div class="logo-badge">🧺</div>
+          <div><div class="name">SMART MARKET</div><div class="sub">سمارت ماركت</div></div>
+          <span style="margin-inline-start:auto;background:rgba(255,255,255,.16);color:#fff;border-radius:999px;padding:2px 10px;font-size:11px;white-space:nowrap">لوحة الإدارة</span></div>
         <nav>${navItems}</nav>
         <div class="sidebar-footer">${UI.esc(this.settings.store?.name_ar||'سمارت ماركت')} · الإصدار 1.0</div>
       </aside>
