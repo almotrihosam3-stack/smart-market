@@ -24,15 +24,23 @@ window.App = {
   can(p){ return this.perms.has(p); },
 
   async boot(){
-    const sess = await DB.getSession();
-    if (!sess){ this.renderLogin(); return; }
-    const prof = await DB.myProfile();
-    if (!prof){ await DB.signOut(); this.renderLogin('الحساب غير مفعّل أو بلا ملف موظف'); return; }
-    this.user = prof;
-    this.perms = await DB.myPermissions();
-    try { this.settings = await DB.getSettings(); window.APP_SETTINGS = this.settings; } catch(e){}
-    this.renderLayout();
-    this.route();
+    try {
+      const sess = await Promise.race([
+        DB.getSession(),
+        new Promise((_,rej)=> setTimeout(()=> rej(new Error('انتهت مهلة الاتصال')), 12000))
+      ]);
+      if (!sess){ this.renderLogin(); return; }
+      const prof = await DB.myProfile();
+      if (!prof){ await DB.signOut(); this.renderLogin('الحساب غير مفعّل أو بلا ملف موظف'); return; }
+      this.user = prof;
+      this.perms = await DB.myPermissions();
+      try { this.settings = await DB.getSettings(); window.APP_SETTINGS = this.settings; } catch(e){}
+      this.renderLayout();
+      this.route();
+    } catch(e){
+      console.error('boot', e);
+      this.renderLogin('تعذر الاتصال بالخادم. تحقق من الإنترنت ثم أعد تحميل الصفحة.');
+    }
   },
 
   renderLogin(err){
