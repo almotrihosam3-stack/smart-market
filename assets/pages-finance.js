@@ -10,11 +10,12 @@ window.Pages.finance = async function(el){
   <div class="pill-tabs" id="tabs">
     <button data-t="expenses" class="active">المصروفات</button>
     <button data-t="income">الإيرادات الإضافية</button>
+    <button data-t="payments">المدفوعات</button>
     <button data-t="net">صافي الربح</button>
   </div>
   <div id="fin-body"></div>`;
   const body = el.querySelector('#fin-body');
-  const tabs = { expenses, income, net };
+  const tabs = { expenses, income, payments, net };
   el.querySelectorAll('#tabs button').forEach(b=> b.onclick = ()=>{
     el.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('active', x===b));
     tabs[b.dataset.t]();
@@ -85,6 +86,26 @@ window.Pages.finance = async function(el){
         } catch(e){ UI.toast(e.message,'err'); }
       };
     };
+  }
+
+  async function payments(){
+    const [list, customers, suppliers] = await Promise.all([
+      DB.list('payments', { select:'*, profiles(full_name)', limit:1000 }),
+      DB.list('customers', { select:'id,name', limit:10000 }),
+      DB.list('suppliers', { select:'id,name', limit:10000 })
+    ]);
+    const cMap = Object.fromEntries(customers.map(c=>[c.id,c.name]));
+    const sMap = Object.fromEntries(suppliers.map(s=>[s.id,s.name]));
+    body.innerHTML = '<div id="t"></div>';
+    body.querySelector('#t').innerHTML = UI.table([
+      { label:'التاريخ', render:p=>UI.fmtDate((p.created_at||'').slice(0,10)) },
+      { label:'الطرف', render:p=>`${p.party_type==='customer'?'عميل':'مورد'}: ${UI.esc((p.party_type==='customer'?cMap[p.party_id]:sMap[p.party_id])||'-')}` },
+      { label:'النوع', render:p=>p.direction==='in'? UI.badge('سداد (قبض)','ok') : UI.badge('دفع (صرف)','warn') },
+      { label:'الطريقة', render:p=>p.method==='cash'?'نقدي':'تحويل' },
+      { label:'المبلغ', num:true, render:p=>`<span style="color:${p.direction==='in'?'var(--ok)':'var(--danger)'};font-weight:700">${UI.fmt(p.amount)}</span>` },
+      { label:'ملاحظات', render:p=>UI.esc(p.notes||'-') },
+      { label:'الموظف', render:p=>UI.esc(p.profiles?.full_name||'-') }
+    ], list, { empty:'لا مدفوعات مسجلة' });
   }
 
   async function net(){
