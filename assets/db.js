@@ -28,7 +28,7 @@ window.DB = {
       .from('profiles')
       .select('id, username, full_name, is_active, role_id, roles(name, name_ar)')
       .eq('id', sess.user.id).single();
-    if (error || !data || !data.is_active){ window.__profErr = error ? (error.code+'|'+error.message+'|'+error.details+'|'+error.hint) : ('no-data|active='+JSON.stringify(data&&data.is_active)); return null; }
+    if (error || !data || !data.is_active) return null;
     return data;
   },
 
@@ -116,7 +116,7 @@ window.DB = {
     const sale = await this.insert('sales', {
       customer_id: customerId || null, cashier_id: sess.user.id, register_id: registerId || null,
       subtotal: +subtotal.toFixed(2), discount: +discount, tax_rate: taxRate, tax_amount: taxAmount,
-      total, paid_amount: Math.min(paid, total), remaining_amount: Math.max(+(total - paid).toFixed(2), 0),
+      total, paid_amount: 0, remaining_amount: total,
       payment_method: paymentMethod
     });
     for (const i of items){
