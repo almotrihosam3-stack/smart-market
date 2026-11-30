@@ -174,3 +174,50 @@ window.Pages.products = async function(el){
   };
 };
 })();
+
+// Categories management (التصنيفات)
+window.Pages.categories = async function(el){
+  const canManage = App.can('products.manage');
+  const [cats, prods] = await Promise.all([
+    DB.list('categories', { select:'*', order:'name', asc:true, limit:1000 }),
+    DB.list('products', { select:'id,category_id', limit:10000 })
+  ]);
+  const count = {};
+  prods.forEach(p=>{ if (p.category_id) count[p.category_id] = (count[p.category_id]||0)+1; });
+  el.innerHTML = `
+  <div class="toolbar">${canManage? '<button class="btn btn-primary" id="add-cat">＋ إضافة تصنيف</button>':''}</div>
+  <div id="t"></div>`;
+  el.querySelector('#t').innerHTML = UI.table([
+    { label:'الاسم', render:c=>UI.esc(c.name) },
+    { label:'عدد المنتجات', num:true, render:c=>count[c.id]||0 },
+    { label:'', render:c=> canManage? `<button class="btn btn-outline btn-sm" data-edit="${c.id}">تعديل</button>
+      <button class="btn btn-danger btn-sm" data-del="${c.id}">حذف</button>`:'' }
+  ], cats, { empty:'لا تصنيفات بعد' });
+
+  function form(c){
+    const m = UI.modal({ title: c? 'تعديل تصنيف' : 'إضافة تصنيف', body:`
+      <div class="field"><label>الاسم *</label><input data-f="name" value="${UI.esc(c?.name||'')}"></div>
+`,
+      footer:`<button class="btn btn-primary" data-save>حفظ</button><button class="btn btn-outline" data-close>إلغاء</button>` });
+    m.overlay.querySelector('[data-save]').onclick = async ()=>{
+      const g=f=>m.body.querySelector(`[data-f="${f}"]`);
+      const name = g('name').value.trim();
+      if (!name){ UI.toast('الاسم مطلوب','warn'); return; }
+      try {
+        const row = { name };
+        if (c) await DB.update('categories', c.id, row); else await DB.insert('categories', row);
+        UI.toast('تم الحفظ'); m.close(); window.Pages.categories(el);
+      } catch(e){ UI.toast(e.message,'err'); }
+    };
+  }
+  const b = el.querySelector('#add-cat');
+  if (b) b.onclick = ()=> form(null);
+  el.querySelectorAll('[data-edit]').forEach(x=> x.onclick = ()=> form(cats.find(c=>c.id===x.dataset.edit)));
+  el.querySelectorAll('[data-del]').forEach(x=> x.onclick = async ()=>{
+    const c = cats.find(k=>k.id===x.dataset.del);
+    const ok = await UI.confirm('حذف التصنيف "' + c.name + '"؟' + (count[c.id]? ' (' + count[c.id] + ' منتج مرتبط به)':''), { danger:true, okText:'حذف' });
+    if (!ok) return;
+    try { await DB.remove('categories', c.id); UI.toast('تم الحذف'); window.Pages.categories(el); }
+    catch(e){ UI.toast(e.message,'err'); }
+  });
+};
