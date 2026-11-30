@@ -171,7 +171,7 @@ window.printInvoice = async function(saleId, paper){
   const store = st.store || {}; const cur = st.currency || { symbol:'ر.ي' };
   const rows = s.sale_items.map(i=>`<tr><td>${UI.esc(i.product_name)}</td><td>${i.quantity}</td><td>${(+i.unit_price).toLocaleString()}</td><td>${(+i.total).toLocaleString()}</td></tr>`).join('');
   const body = `
-    <div class="c"><h2>${UI.esc(store.name_ar||'سمارت ماركت')} - ${UI.esc(store.name||'SMART MARKET')}</h2>
+    <div class="c">${store.logo_url? `<img src="${UI.esc(store.logo_url)}" alt="شعار المتجر" style="max-width:80px;max-height:80px;margin:0 auto 6px;display:block">` : '<div style="font-size:32px;line-height:1">🧺</div>'}<h2>${UI.esc(store.name_ar||'سمارت ماركت')} - ${UI.esc(store.name||'SMART MARKET')}</h2>
     ${store.address? `<div>${UI.esc(store.address)}</div>`:''}${store.phone? `<div>هاتف: ${UI.esc(store.phone)}</div>`:''}</div>
     <hr>
     <div>فاتورة: <b>${s.invoice_number}</b> &nbsp;|&nbsp; ${UI.fmtDT(s.created_at)}</div>
