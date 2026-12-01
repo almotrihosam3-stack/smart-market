@@ -143,6 +143,7 @@ window.Pages.products = async function(el){
     inp.onchange = async ()=>{
       const f = inp.files[0]; if (!f) return;
       try {
+        await SM_loadLib('xlsx');
         const wb = XLSX.read(await f.arrayBuffer());
         const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
         let ok=0, fail=0;
