@@ -4,6 +4,32 @@ const { SUPABASE_URL, SUPABASE_KEY, AUTH_DOMAIN } = window.SM_CONFIG;
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 window.sb = sb;
 
+// lazy loader for heavy libs (chart/xlsx) so first load stays light on mobile data
+const _libPromises = {};
+window.SM_loadLib = function(name){
+  const urls = {
+    chart: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js',
+    xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'
+  };
+  if (!_libPromises[name]){
+    _libPromises[name] = new Promise((resolve, reject)=>{
+      const s = document.createElement('script');
+      s.src = urls[name];
+      s.onload = resolve;
+      s.onerror = ()=>{ delete _libPromises[name]; reject(new Error('تعذر تحميل المكتبة')); };
+      document.head.appendChild(s);
+    });
+  }
+  return _libPromises[name];
+};
+
+// short-TTL cache for slow-changing reference lists (customers, suppliers, categories, units, settings)
+const _listCache = new Map();
+const CACHEABLE_TABLES = new Set(['customers','suppliers','categories','units','settings']);
+const LIST_CACHE_TTL = 120000;
+function _cacheKey(table, o){ return table + '|' + (o.select||'*') + '|' + (o.order||'') + '|' + o.asc + '|' + JSON.stringify(o.filters||[]) + '|' + (o.limit||''); }
+function _invalidateTable(table){ for (const k of _listCache.keys()) if (k.startsWith(table+'|')) _listCache.delete(k); }
+
 window.DB = {
   // ---------- auth ----------
   async signIn(username, password){
@@ -52,12 +78,20 @@ window.DB = {
 
   // ---------- generic helpers ----------
   async list(table, { select='*', order='created_at', asc=false, filters=[], limit=1000 } = {}){
+    const ck = CACHEABLE_TABLES.has(table) ? _cacheKey(table, { select, order, asc, filters, limit }) : null;
+    if (ck){
+      const hit = _listCache.get(ck);
+      if (hit && Date.now() - hit.t < LIST_CACHE_TTL) return hit.v;
+    }
     let q = sb.from(table).select(select).order(order, { ascending: asc }).limit(limit);
     filters.forEach(([op, col, val]) => { q = q[op](col, val); });
     const { data, error } = await q;
     if (error) throw new Error(error.message);
-    return data || [];
+    const rows = data || [];
+    if (ck) _listCache.set(ck, { t: Date.now(), v: rows });
+    return rows;
   },
+  clearListCache(){ _listCache.clear(); },
   async get(table, id, select='*'){
     const { data, error } = await sb.from(table).select(select).eq('id', id).single();
     if (error) throw new Error(error.message);
@@ -66,16 +100,19 @@ window.DB = {
   async insert(table, row){
     const { data, error } = await sb.from(table).insert(row).select().single();
     if (error) throw new Error(error.message);
+    _invalidateTable(table);
     return data;
   },
   async update(table, id, patch){
     const { data, error } = await sb.from(table).update(patch).eq('id', id).select().single();
     if (error) throw new Error(error.message);
+    _invalidateTable(table);
     return data;
   },
   async remove(table, id){
     const { error } = await sb.from(table).delete().eq('id', id);
     if (error) throw new Error(error.message);
+    _invalidateTable(table);
   },
   async rpc(fn, args){
     const { data, error } = await sb.rpc(fn, args);
@@ -93,6 +130,7 @@ window.DB = {
   async saveSetting(key, value){
     const { error } = await sb.from('settings').upsert({ key, value, updated_at: new Date().toISOString() });
     if (error) throw new Error(error.message);
+    _invalidateTable('settings');
   },
 
   async searchProducts(term, limit=20){
