@@ -86,6 +86,7 @@ window.Pages.dashboard = async function(el){
     totals.push(ds.reduce((s,x)=>s+ +x.total,0));
     profits.push(ds.reduce((p,s)=>p+saleProfit(s),0));
   }
+  await SM_loadLib('chart');
   new Chart(document.getElementById('sales-chart'), {
     type:'line',
     data:{ labels:days, datasets:[
