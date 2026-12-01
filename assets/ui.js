@@ -95,7 +95,8 @@ window.UI = {
     return this.badge(t,k);
   },
 
-  exportXLSX(rows, filename, sheetName='Sheet1'){
+  async exportXLSX(rows, filename, sheetName='Sheet1'){
+    await SM_loadLib('xlsx');
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, sheetName);
