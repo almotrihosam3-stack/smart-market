@@ -1,0 +1,10 @@
+{
+  "name": "SMART MARKET - نظام إدارة السوبر ماركت",
+  "short_name": "سمارت ماركت",
+  "start_url": ".",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "ar",
+  "background_color": "#ffffff",
+  "theme_color": "#1a6b3c"
+}
