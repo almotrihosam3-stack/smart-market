@@ -48,8 +48,8 @@ window.UI = {
         footer:`<button class="btn ${danger?'btn-danger':'btn-primary'}" data-y>${okText}</button>
                 <button class="btn btn-outline" data-n>إلغاء</button>`,
         onClose:()=>res(false) });
-      m.overlay.querySelector('[data-y]').onclick = ()=>{ m.close(); res(true); };
-      m.overlay.querySelector('[data-n]').onclick = ()=>{ m.close(); res(false); };
+      m.overlay.querySelector('[data-y]').onclick = ()=>{ res(true); m.close(); };
+      m.overlay.querySelector('[data-n]').onclick = ()=>{ res(false); m.close(); };
     });
   },
 
@@ -65,9 +65,9 @@ window.UI = {
       m.overlay.querySelector('[data-y]').onclick = ()=>{
         const v = inp.value.trim();
         if (required && !v){ this.toast('الحقل مطلوب','warn'); return; }
-        m.close(); res(v);
+        res(v); m.close();
       };
-      m.overlay.querySelector('[data-n]').onclick = ()=>{ m.close(); res(null); };
+      m.overlay.querySelector('[data-n]').onclick = ()=>{ res(null); m.close(); };
     });
   },
 
