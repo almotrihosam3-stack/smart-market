@@ -1,6 +1,6 @@
 // SMART MARKET service worker: cache the app shell so repeat visits use almost no data.
 // Versioned cache name: bump with each asset version (?v=N in index.html) to refresh.
-const CACHE = 'smart-market-shell-v7';
+const CACHE = 'smart-market-shell-v8';
 
 self.addEventListener('install', () => { self.skipWaiting(); });
 
